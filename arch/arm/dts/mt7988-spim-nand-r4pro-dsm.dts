@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * BPI-R4 Pro 8X, DSM port: the board's SPI-NAND RFB device tree
+ * (mt7988-spim-nand-rfb, proven on the test board: eMMC, SPI-NAND,
+ * ethernet) plus the front USB 3.2 Type-A port. Nothing else changes.
+ *
+ * Front USB = ssusb1 = xHCI @ 0x11200000 with T-PHY u2port0 (0x11c50000)
+ * and u3port0 (0x11c50700). Source: Linux 6.18 (OpenWrt build tree)
+ * mt7988a-bananapi-bpi-r4-pro.dtsi "front USB" &ssusb1 okay, &tphy okay;
+ * mt7988a.dtsi ssusb1: usb@11200000, phys tphyu2port0/tphyu3port0.
+ * In U-Boot's mt7988.dtsi this controller is xhci1 and the T-PHY is
+ * usbtphy; both are already "okay" there, so this file only pins the
+ * state explicitly (the compiled DTB is identical to mt7988-spim-nand-rfb).
+ *
+ * Not described here: the back USB 2.0 port (ssusb0 @ 0x11190000, XS-PHY
+ * u2port0). U-Boot's mt7988.dtsi has no node for it and this tree has no
+ * XS-PHY driver.
+ */
+
+#include "mt7988-spim-nand-rfb.dts"
+
+&usbtphy {
+	status = "okay";
+};
+
+&tphyu2port0 {
+	status = "okay";
+};
+
+&tphyu3port0 {
+	status = "okay";
+};
+
+&xhci1 {
+	status = "okay";
+};
