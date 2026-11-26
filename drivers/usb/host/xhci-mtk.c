@@ -366,5 +366,11 @@ U_BOOT_DRIVER(xhci_mtk) = {
 	.ops = &xhci_usb_ops,
 	.bind = dm_scan_fdt_dev,
 	.priv_auto	= sizeof(struct mtk_xhci),
-	.flags = DM_FLAG_ALLOC_PRIV_DMA,
+	/*
+	 * DM_FLAG_OS_PREPARE: bootm no longer calls usb_stop() (59ca3a2f20),
+	 * it only removes devices with this flag (dm_remove_devices_active()),
+	 * so without it a started xHC would keep running, with its rings in
+	 * U-Boot's heap, while the OS boots. Same flags as xhci-pci.
+	 */
+	.flags = DM_FLAG_OS_PREPARE | DM_FLAG_ALLOC_PRIV_DMA,
 };
