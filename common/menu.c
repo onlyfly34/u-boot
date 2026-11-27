@@ -462,8 +462,12 @@ static int bootmenu_conv_shortcut_key(struct bootmenu_data *menu, int ichar)
 
 /*
  * CONFIG_BOOTMENU_AUTOBOOT_KEYS_ONLY: true for a console byte that must not
- * stop the countdown (line noise: NUL from a break, 0x80-0xff and other
- * control bytes from framing errors).
+ * stop the countdown. Line noise (NUL from a break, 0x80-0xff and other
+ * control bytes from framing errors) and also letters and digits: a single
+ * corrupted byte must not start a non-default entry through its shortcut.
+ * Shortcuts work once the countdown has been stopped (arrow keys, ^N/^P)
+ * and the menu waits. ^C and a lone ESC quit to the prompt, CR/LF boots
+ * the default entry.
  */
 static bool bootmenu_autoboot_noise(int c)
 {
@@ -472,14 +476,11 @@ static bool bootmenu_autoboot_noise(int c)
 
 	switch (c) {
 	case 0x3:	/* ^C */
-	case '\e':	/* ESC, arrow keys */
+	case '\e':	/* lone ESC = quit, arrow keys */
 	case 0xe:	/* ^N */
 	case 0x10:	/* ^P */
 	case '\r':
 	case '\n':
-	case 'A' ... 'Z':
-	case 'a' ... 'z':
-	case '0' ... '9':
 		return false;
 	default:
 		return true;

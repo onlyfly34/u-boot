@@ -516,10 +516,14 @@ config BOOTMENU_AUTOBOOT_KEYS_ONLY
 	  countdown stops the autoboot, and the menu then waits for a key
 	  forever. Line noise (a break or framing error from a USB-UART
 	  adapter that is unpowered or being plugged in reads as 0x00, 0xff,
-	  0xfe, 0xf0, ...) would keep a headless board from booting. With this
-	  option only Ctrl-C, ESC (arrow keys), Ctrl-N/Ctrl-P, Enter and
-	  letters/digits stop the countdown; every other byte is dropped and
-	  the countdown goes on.
+	  0xfe, 0xf0, ...) would keep a headless board from booting, and a
+	  stray letter or digit would start a non-default entry through its
+	  shortcut. With this option only Ctrl-C and a lone ESC (quit to the
+	  prompt), the arrow keys and Ctrl-N/Ctrl-P (stop the countdown, the
+	  menu waits) and Enter (boot the default entry now) act during the
+	  countdown; every other byte, letters and digits included, is
+	  dropped and the countdown goes on unchanged. Shortcut keys work
+	  once the countdown has been stopped.
 
 config CMD_ADTIMG
 	bool "adtimg"
