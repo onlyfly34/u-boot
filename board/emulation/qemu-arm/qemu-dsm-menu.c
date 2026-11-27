@@ -9,7 +9,7 @@
 
 /* the MTK countdown options exist only under ARCH_MEDIATEK; same values as the board */
 #define CONFIG_MEDIATEK_BOOTMENU_COUNTDOWN 1
-#define CONFIG_MEDIATEK_BOOTMENU_DELAY 4
+#define CONFIG_MEDIATEK_BOOTMENU_DELAY 5
 /* the DSM-port parts of cmd_mtkautoboot.c (repeat waits for a key, bootmenu_delay clamp) */
 #define CONFIG_MTK_BOOTMENU_DSM_PORT 1
 
