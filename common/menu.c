@@ -460,6 +460,32 @@ static int bootmenu_conv_shortcut_key(struct bootmenu_data *menu, int ichar)
 	return shortcut_key;
 }
 
+/*
+ * CONFIG_BOOTMENU_AUTOBOOT_KEYS_ONLY: true for a console byte that must not
+ * stop the countdown (line noise: NUL from a break, 0x80-0xff and other
+ * control bytes from framing errors).
+ */
+static bool bootmenu_autoboot_noise(int c)
+{
+	if (!IS_ENABLED(CONFIG_BOOTMENU_AUTOBOOT_KEYS_ONLY))
+		return false;
+
+	switch (c) {
+	case 0x3:	/* ^C */
+	case '\e':	/* ESC, arrow keys */
+	case 0xe:	/* ^N */
+	case 0x10:	/* ^P */
+	case '\r':
+	case '\n':
+	case 'A' ... 'Z':
+	case 'a' ... 'z':
+	case '0' ... '9':
+		return false;
+	default:
+		return true;
+	}
+}
+
 enum bootmenu_key bootmenu_autoboot_loop(struct bootmenu_data *menu,
 					 struct cli_ch_state *cch)
 {
@@ -479,9 +505,15 @@ enum bootmenu_key bootmenu_autoboot_loop(struct bootmenu_data *menu,
 				continue;
 			}
 
-			menu->delay = -1;
 			c = getchar();
+			if (bootmenu_autoboot_noise(c)) {
+				/* dropped, the countdown goes on */
+				schedule();
+				mdelay(10);
+				continue;
+			}
 
+			menu->delay = -1;
 			ichar = cli_ch_process(cch, c);
 
 			switch (ichar) {

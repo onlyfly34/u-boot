@@ -508,6 +508,19 @@ config CMD_BOOTMENU
 	help
 	  Add an ANSI terminal boot menu command.
 
+config BOOTMENU_AUTOBOOT_KEYS_ONLY
+	bool "bootmenu: only real keys stop the autoboot countdown"
+	depends on CMD_BOOTMENU
+	help
+	  By default any byte received on the console during the bootmenu
+	  countdown stops the autoboot, and the menu then waits for a key
+	  forever. Line noise (a break or framing error from a USB-UART
+	  adapter that is unpowered or being plugged in reads as 0x00, 0xff,
+	  0xfe, 0xf0, ...) would keep a headless board from booting. With this
+	  option only Ctrl-C, ESC (arrow keys), Ctrl-N/Ctrl-P, Enter and
+	  letters/digits stop the countdown; every other byte is dropped and
+	  the countdown goes on.
+
 config CMD_ADTIMG
 	bool "adtimg"
 	help
