@@ -102,7 +102,7 @@ static const struct bootmenu_entry mtd_bootmenu_entries[] = {
 #ifdef CONFIG_MTK_BOOTMENU_DSM_PORT
 	MTK_BOOTMENU_DSM_ENTRIES
 	{
-		.desc = "Startup system",
+		.desc = "Startup system (OpenWrt, not on this board)",
 		.cmd = "mtkboardboot"
 	},
 #elif defined(CONFIG_MTK_AUTO_CHAINLOAD_BL)

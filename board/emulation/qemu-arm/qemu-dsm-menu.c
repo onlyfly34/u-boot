@@ -10,6 +10,8 @@
 /* the MTK countdown options exist only under ARCH_MEDIATEK; same values as the board */
 #define CONFIG_MEDIATEK_BOOTMENU_COUNTDOWN 1
 #define CONFIG_MEDIATEK_BOOTMENU_DELAY 4
+/* the DSM-port parts of cmd_mtkautoboot.c (repeat waits for a key, bootmenu_delay clamp) */
+#define CONFIG_MTK_BOOTMENU_DSM_PORT 1
 
 #include "../../mediatek/common/cmd_mtkautoboot.c"
 #include "../../mediatek/common/bootmenu_dsm.h"
@@ -17,7 +19,7 @@
 static const struct bootmenu_entry qemu_dsm_bootmenu_entries[] = {
 	MTK_BOOTMENU_DSM_ENTRIES
 	{
-		.desc = "Startup system",
+		.desc = "Startup system (OpenWrt, not on this board)",
 		.cmd = "echo QEMU stand-in: mtkboardboot"
 	},
 	{
