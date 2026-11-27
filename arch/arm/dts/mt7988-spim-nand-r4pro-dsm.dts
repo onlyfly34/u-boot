@@ -2,7 +2,7 @@
 /*
  * BPI-R4 Pro 8X, DSM port: the board's SPI-NAND RFB device tree
  * (mt7988-spim-nand-rfb, proven on the test board: eMMC, SPI-NAND,
- * ethernet) plus the front USB 3.2 Type-A port. Nothing else changes.
+ * ethernet) plus the front USB 3.2 Type-A port, minus the phantom eth2.
  *
  * Front USB = ssusb1 = xHCI @ 0x11200000 with T-PHY u2port0 (0x11c50000)
  * and u3port0 (0x11c50700). Source: Linux 6.18 (OpenWrt build tree)
@@ -10,7 +10,22 @@
  * mt7988a.dtsi ssusb1: usb@11200000, phys tphyu2port0/tphyu3port0.
  * In U-Boot's mt7988.dtsi this controller is xhci1 and the T-PHY is
  * usbtphy; both are already "okay" there, so this file only pins the
- * state explicitly (the compiled DTB is identical to mt7988-spim-nand-rfb).
+ * state explicitly (with only that, the DTB was identical to mt7988-spim-nand-rfb).
+ *
+ * eth2 is disabled (dsm-standalone): the RFB file describes GMAC2 with an
+ * AQR113C PHY at MDIO address 8 and reset-gpios = GPIO71. The R4 Pro has no
+ * such PHY (U-Boot reported an aquantia firmware CRC mismatch at every boot)
+ * and GPIO71 is I2C2 SCL, the bus of the PCF8563 RTC used by the DSM kernel
+ * (L1e); every probe pulsed it as a PHY reset. eth0 (GMAC0 + built-in switch,
+ * the TFTP path) does not use eth2: its switch PHYs are reached through the
+ * GSW MMIO MDIO (drivers/net/mtk_eth/mt7988.c), and it runs its own USXGMII
+ * init on usxgmiisys0/xfi_pextp0 (eth2 only repeated it).
+ *
+ * xhci1 gets an explicit "mediatek,u3p-dis-msk = <0>" (same as absent: no
+ * port disabled). It is a runtime test knob for the SuperSpeed-behind-hub
+ * enumeration problem: "fdt addr ${fdtcontroladdr}; fdt set /xhci@11200000
+ * mediatek,u3p-dis-msk <1>; usb start" makes this U-Boot use only the USB 2
+ * side of the port (same property size, so the control FDT is not resized).
  *
  * Not described here: the back USB 2.0 port (ssusb0 @ 0x11190000, XS-PHY
  * u2port0). U-Boot's mt7988.dtsi has no node for it and this tree has no
@@ -33,4 +48,9 @@
 
 &xhci1 {
 	status = "okay";
+	mediatek,u3p-dis-msk = <0>;
+};
+
+&eth2 {
+	status = "disabled";
 };
