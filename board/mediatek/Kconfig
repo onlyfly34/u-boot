@@ -103,6 +103,16 @@ config MTK_BOOTMENU_SNOR_EMMC
 
 endchoice
 
+config MTK_BOOTMENU_DSM_PORT
+	bool "BPI-R4 Pro DSM port: DSM entries first in the UBI bootmenu"
+	depends on MTK_BOOTMENU_UBI
+	help
+	  Put "Boot DSM (Default)", "Boot DSM (TFTP kernel)" and "DSM rdinit
+	  shell (read-only)" before "Startup system" in the UBI bootmenu. The
+	  entries run the env scripts dsm_menu_local, dsm_menu_tftp and
+	  dsm_menu_shell, which the board default environment must provide
+	  (CONFIG_ENV_SOURCE_FILE="r4pro-dsm" on mt7988).
+
 config MTK_MMC_BOOT_BUS_WIDTH_1B
 	bool
 	default y if TARGET_MT7622

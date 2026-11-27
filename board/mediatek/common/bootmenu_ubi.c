@@ -10,6 +10,9 @@
 #include "autoboot_helper.h"
 #include "mtd_helper.h"
 #include "bsp_conf.h"
+#ifdef CONFIG_MTK_BOOTMENU_DSM_PORT
+#include "bootmenu_dsm.h"
+#endif
 
 static const struct data_part_entry mtd_parts[] = {
 	{
@@ -96,7 +99,13 @@ int board_chainload_default(bool do_boot)
 #endif
 
 static const struct bootmenu_entry mtd_bootmenu_entries[] = {
-#ifdef CONFIG_MTK_AUTO_CHAINLOAD_BL
+#ifdef CONFIG_MTK_BOOTMENU_DSM_PORT
+	MTK_BOOTMENU_DSM_ENTRIES
+	{
+		.desc = "Startup system",
+		.cmd = "mtkboardboot"
+	},
+#elif defined(CONFIG_MTK_AUTO_CHAINLOAD_BL)
 	{
 		.desc = "Chainload next-stage bootloader (Default)",
 		.cmd = "mtkchainload"

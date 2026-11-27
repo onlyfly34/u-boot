@@ -11,6 +11,7 @@
 #include <env.h>
 #include <menu.h>
 #include <stdio.h>
+#include <string.h>
 #include <time.h>
 #include <vsprintf.h>
 #include <linux/types.h>
@@ -75,6 +76,19 @@ static int do_mtkautoboot(struct cmd_tbl *cmdtp, int flag, int argc,
 	const char *delay_str;
 #endif
 
+	/*
+	 * "mtkautoboot repeat": run from a menu entry whose command returns
+	 * (e.g. a boot that refused to start), show the menu again afterwards,
+	 * without countdown. Does nothing outside the menu.
+	 */
+	if (argc > 1) {
+		if (strcmp(argv[1], "repeat"))
+			return CMD_RET_USAGE;
+
+		set_bootmenu_repeat(NULL);
+		return CMD_RET_SUCCESS;
+	}
+
 	board_bootmenu_entries(&menu_entries, &menu_count);
 
 	if (!menu_entries || !menu_count) {
@@ -117,6 +131,8 @@ static int do_mtkautoboot(struct cmd_tbl *cmdtp, int flag, int argc,
 	return CMD_RET_SUCCESS;
 }
 
-U_BOOT_CMD(mtkautoboot, 1, 0, do_mtkautoboot,
-	   "Display MediaTek bootmenu", ""
+U_BOOT_CMD(mtkautoboot, 2, 0, do_mtkautoboot,
+	   "Display MediaTek bootmenu",
+	   "\n"
+	   "mtkautoboot repeat - from a menu entry: show the menu again when the entry returns"
 );
