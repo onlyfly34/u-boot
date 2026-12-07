@@ -7,6 +7,7 @@
  *
  * Based loosely off of Linux's PHY Lib
  */
+#include <bgjob.h>
 #include <console.h>
 #include <dm.h>
 #include <env.h>
@@ -965,6 +966,12 @@ struct phy_device *phy_connect(struct mii_dev *bus, int addr,
  */
 int phy_startup(struct phy_device *phydev)
 {
+	int ret;
+
+	ret = phy_defer_wait(phydev);
+	if (ret)
+		return ret;
+
 	if (phydev->drv->startup)
 		return phydev->drv->startup(phydev);
 
@@ -978,8 +985,65 @@ __weak int board_phy_config(struct phy_device *phydev)
 	return 0;
 }
 
+static int phy_defer_job(struct bgjob *job, void *arg)
+{
+	struct phy_device *phydev = arg;
+	int ret;
+
+	ret = phydev->bg_fn(phydev);
+	if (!ret && phydev->bg_config)
+		ret = board_phy_config(phydev);
+
+	return ret;
+}
+
+int phy_defer(struct phy_device *phydev, int (*fn)(struct phy_device *phydev))
+{
+	if (!CONFIG_IS_ENABLED(BGJOB))
+		return fn(phydev);
+
+	if (phydev->bg)
+		return -EBUSY;
+
+	phydev->bg_fn = fn;
+	phydev->bg_config = false;
+	phydev->bg_ret = 0;
+	phydev->bg = bgjob_start(phydev->drv->name, phy_defer_job, phydev,
+				 IS_ENABLED(CONFIG_PHY_DEFER_ABORT_ON_BOOT) ?
+				 BGJOB_BOOT_ABORT : BGJOB_BOOT_WAIT);
+	if (!phydev->bg)
+		return fn(phydev);
+
+	return 0;
+}
+
+bool phy_defer_should_stop(struct phy_device *phydev)
+{
+	return phydev->bg && bgjob_should_stop(phydev->bg);
+}
+
+int phy_defer_wait(struct phy_device *phydev)
+{
+	if (phydev->bg) {
+		if (!bgjob_done(phydev->bg))
+			printf("%s: waiting for PHY init\n",
+			       phydev->drv->name);
+		phydev->bg_ret = bgjob_wait(phydev->bg);
+		bgjob_free(phydev->bg);
+		phydev->bg = NULL;
+	}
+
+	return phydev->bg_ret;
+}
+
 int phy_config(struct phy_device *phydev)
 {
+	/* Still loading firmware: configure when that is done */
+	if (phydev->bg && !bgjob_done(phydev->bg)) {
+		phydev->bg_config = true;
+		return 0;
+	}
+
 	/* Invoke an optional board-specific helper */
 	return board_phy_config(phydev);
 }

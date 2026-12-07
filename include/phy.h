@@ -164,7 +164,47 @@ struct phy_device {
 	u32 phy_id;
 	bool is_c45;
 	u32 flags;
+
+	/* Deferred init, see phy_defer() */
+	struct bgjob *bg;
+	int (*bg_fn)(struct phy_device *phydev);
+	int bg_ret;
+	bool bg_config;
 };
+
+/**
+ * phy_defer() - run a slow init step of a PHY in the background
+ * @phydev: the PHY
+ * @fn: the step, for example a firmware upload. Its return value is reported
+ *	by phy_startup().
+ *
+ * To be called from the probe or config method of a PHY driver. @fn must not
+ * run commands or use the environment or a filesystem: read the firmware
+ * before calling this. If phy_config() is called while @fn is pending, the
+ * config method is run in the background after @fn.
+ *
+ * phy_startup() waits for @fn. Before an OS is started @fn is asked to stop
+ * (PHY_DEFER_ABORT_ON_BOOT) or completed.
+ *
+ * Without CONFIG_UTHREAD, @fn is called directly.
+ *
+ * Return: 0 if started or done, -errno on error
+ */
+int phy_defer(struct phy_device *phydev, int (*fn)(struct phy_device *phydev));
+
+/**
+ * phy_defer_should_stop() - check if the deferred step must stop
+ *
+ * To be polled by a deferred step where it can stop and leave the PHY in a
+ * defined state. The step then returns -ECANCELED.
+ */
+bool phy_defer_should_stop(struct phy_device *phydev);
+
+/**
+ * phy_defer_wait() - complete the deferred step of a PHY
+ * Return: 0 if there is none or it succeeded, else its error
+ */
+int phy_defer_wait(struct phy_device *phydev);
 
 struct fixed_link {
 	int phy_id;

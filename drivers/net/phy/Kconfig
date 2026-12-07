@@ -135,6 +135,20 @@ config AIROHA_MD32_DSP_SIZE
 	depends on PHY_AIROHA_EN8811H
 	default 0x20000
 
+config PHY_DEFER_ABORT_ON_BOOT
+	bool "Give up a background PHY firmware upload when an OS is started"
+	depends on BGJOB
+	default y
+	help
+	  PHY drivers can upload their firmware in the background, see
+	  phy_defer(). With this option an upload that is still running when
+	  an OS is started is abandoned, so booting is not delayed and the OS
+	  has to load the firmware itself. Say n if the OS relies on the
+	  firmware loaded by U-Boot; the upload is then completed first.
+
+	  The environment variable bgjob_on_boot (abort or wait) overrides
+	  this at run time.
+
 menuconfig PHY_AQUANTIA
 	bool "Aquantia Ethernet PHYs support"
 	select PHY_GIGE
