@@ -110,5 +110,6 @@ obj-$(CONFIG_XILINX_EMACLITE) += xilinx_emaclite.o
 obj-$(CONFIG_ZYNQ_GEM) += zynq_gem.o
 obj-y += mscc_eswitch/
 obj-y += phy/
+obj-$(CONFIG_FAKE_AQR_ETH) += fake_aqr_eth.o
 obj-y += qe/
 obj-y += ti/

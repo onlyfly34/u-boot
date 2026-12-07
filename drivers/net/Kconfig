@@ -336,6 +336,18 @@ config ESSEDMA
 	  This driver supports ethernet DMA adapter found in
 	  Qualcomm IPQ40xx series SoC-s.
 
+config FAKE_AQR_ETH
+	bool "TEST ONLY: emulated AQR113C on a slow MDIO bus"
+	depends on PHY_AQUANTIA_UPLOAD_FW
+	help
+	  Ethernet device for QEMU with an emulated Aquantia PHY that needs a
+	  firmware upload. Only for trying background firmware upload.
+
+config FAKE_AQR_MDIO_US
+	int "Time of one emulated MDIO access in microseconds"
+	depends on FAKE_AQR_ETH
+	default 52
+
 config ETH_SANDBOX
 	depends on SANDBOX
 	depends on NET || NET_LWIP
