@@ -154,6 +154,15 @@ int __weak aquantia_read_fw(struct phy_device *phydev,
 	return 1;
 }
 
+/* Do not print into the boot menu from a background upload */
+#define fw_info(fmt, ...)					\
+	do {							\
+		if (CONFIG_IS_ENABLED(BGJOB))			\
+			debug(fmt, ##__VA_ARGS__);		\
+		else						\
+			printf(fmt, ##__VA_ARGS__);		\
+	} while (0)
+
 /* load data into the phy's memory */
 static int aquantia_load_memory(struct phy_device *phydev, u32 addr,
 				const u8 *data, size_t len)
@@ -167,6 +176,10 @@ static int aquantia_load_memory(struct phy_device *phydev, u32 addr,
 
 	for (pos = 0; pos < len; pos += min(sizeof(u32), len - pos)) {
 		u32 word = 0;
+
+		/* The processor is stalled, so stopping here is safe */
+		if (phy_defer_should_stop(phydev))
+			return -ECANCELED;
 
 		memcpy(&word, &data[pos], min(sizeof(u32), len - pos));
 
@@ -235,7 +248,7 @@ static int aquantia_do_upload_firmware(struct phy_device *phydev,
 
 	strlcpy(version, (char *)&addr[dram_offset + VERSION_STRING_OFFSET],
 		VERSION_STRING_SIZE);
-	printf("%s loading firmware version '%s'\n", phydev->dev->name, version);
+	fw_info("%s loading firmware version '%s'\n", phydev->dev->name, version);
 
 	/* stall the microcprocessor */
 	phy_write(phydev, MDIO_MMD_VEND1, UP_CONTROL,
@@ -266,25 +279,58 @@ static int aquantia_do_upload_firmware(struct phy_device *phydev,
 
 	phy_write(phydev, MDIO_MMD_VEND1, UP_CONTROL, UP_RUN_STALL_OVERRIDE);
 
-	printf("%s firmware loading done.\n", phydev->dev->name);
+	fw_info("%s firmware loading done.\n", phydev->dev->name);
 	return 0;
 }
 
+struct aquantia_fw {
+	u8 *addr;
+	size_t len;
+	bool allocated;
+};
+
+static int aquantia_config_post(struct phy_device *phydev);
+
+/* May run as a background job, see phy_defer() */
+static int aquantia_upload_job(struct phy_device *phydev)
+{
+	struct aquantia_fw *fw = phydev->priv;
+	int ret;
+
+	ret = aquantia_do_upload_firmware(phydev, fw->addr, fw->len);
+	if (fw->allocated)
+		free(fw->addr);
+	free(fw);
+	phydev->priv = NULL;
+	if (ret)
+		return ret;
+
+	return aquantia_config_post(phydev);
+}
+
+/*
+ * The firmware is read here, by the caller's thread, because that runs a
+ * script. Only the upload over MDIO and the configuration that needs the
+ * firmware are deferred.
+ */
 static int aquantia_upload_firmware(struct phy_device *phydev)
 {
-	int ret, fwrc;
-	u8 *addr = NULL;
-	size_t fw_length;
+	struct aquantia_fw *fw;
+	int fwrc;
 
-	fwrc = aquantia_read_fw(phydev, &addr, &fw_length);
-	if (fwrc < 0)
+	fw = calloc(1, sizeof(*fw));
+	if (!fw)
+		return -ENOMEM;
+
+	fwrc = aquantia_read_fw(phydev, &fw->addr, &fw->len);
+	if (fwrc < 0) {
+		free(fw);
 		return fwrc;
+	}
+	fw->allocated = fwrc > 0;
+	phydev->priv = fw;
 
-	ret = aquantia_do_upload_firmware(phydev, addr, fw_length);
-	if (fwrc > 0)
-		free(addr);
-
-	return ret;
+	return phy_defer(phydev, aquantia_upload_job);
 }
 #else
 static int aquantia_upload_firmware(struct phy_device *phydev)
@@ -397,11 +443,8 @@ static bool aquantia_link_is_up(struct phy_device *phydev)
 
 int aquantia_config(struct phy_device *phydev)
 {
-	int interface = phydev->interface;
-	u32 val, id, rstatus, fault;
-	u32 reg_val1 = 0;
+	u32 id, rstatus, fault;
 	int num_retries = 5;
-	int usx_an = 0;
 
 	/*
 	 * check if the system is out of reset and init sequence completed.
@@ -426,13 +469,20 @@ int aquantia_config(struct phy_device *phydev)
 	if (fault != 0)
 		printf("%s fault 0x%04x detected\n", phydev->dev->name, fault);
 
-	if (id == 0 || fault != 0) {
-		int ret;
+	/* The upload goes on to aquantia_config_post() when it is done */
+	if (id == 0 || fault != 0)
+		return aquantia_upload_firmware(phydev);
 
-		ret = aquantia_upload_firmware(phydev);
-		if (ret != 0)
-			return ret;
-	}
+	return aquantia_config_post(phydev);
+}
+
+static int aquantia_config_post(struct phy_device *phydev)
+{
+	int interface = phydev->interface;
+	u32 val;
+	u32 reg_val1 = 0;
+	int usx_an = 0;
+
 	/*
 	 * for backward compatibility convert XGMII into either 10GBase-R or
 	 * USXGMII based on FW config
