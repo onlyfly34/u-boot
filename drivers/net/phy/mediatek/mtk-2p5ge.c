@@ -134,6 +134,12 @@ struct mtk_i2p5ge_fw_info {
 
 struct mtk_i2p5ge_priv {
 	void __iomem *reg_base;
+	/* Firmware read at probe time, loaded by a deferred step */
+	void *fw;
+	void *dspfw;
+	size_t fw_size;
+	size_t dspfw_size;
+	bool fw_allocated;
 	bool half;
 	bool gbe_min_ipg_11_bytes;
 	bool retrain;
@@ -369,20 +375,16 @@ static int mt7987_i2p5ge_download_dspfw(struct mtk_i2p5ge_priv *priv,
 static int mt7987_i2p5ge_phy_load_fw(struct phy_device *phydev)
 {
 	struct mtk_i2p5ge_priv *priv = phydev->priv;
-	size_t fw_size, dspfw_size;
+	size_t fw_size = priv->fw_size, dspfw_size = priv->dspfw_size;
+	void *fw = priv->fw, *dspfw = priv->dspfw;
 	void __iomem *apb_base;
-	void *fw, *dspfw;
-	int ret, fwrc;
+	int ret;
 	u32 reg;
 
 	apb_base = ioremap(MTK_2P5GPHY_APB_BASE, MTK_2P5GPHY_APB_SIZE);
-	if (!apb_base)
-		return -ENODEV;
-
-	fwrc = mt7987_i2p5ge_get_fw(&fw, &fw_size, &dspfw, &dspfw_size);
-	if (fwrc < 0) {
-		dev_err(phydev->dev, "Failed to get firmware data\n");
-		return -EINVAL;
+	if (!apb_base) {
+		ret = -ENODEV;
+		goto free_fw;
 	}
 
 	if (fw_size != MT7987_2P5GE_PMB_FW_SIZE) {
@@ -483,12 +485,15 @@ static int mt7987_i2p5ge_phy_load_fw(struct phy_device *phydev)
 	mt798x_i2p5ge_print_fw_info(fw, fw_size);
 
 cleanup:
-	if (fwrc > 0) {
+	iounmap(apb_base);
+
+free_fw:
+	if (priv->fw_allocated) {
 		free(fw);
 		free(dspfw);
 	}
-
-	iounmap(apb_base);
+	priv->fw = NULL;
+	priv->dspfw = NULL;
 
 	return ret;
 }
@@ -513,13 +518,24 @@ static int mt7987_i2p5ge_phy_config(struct phy_device *phydev)
 
 static int mt7987_i2p5ge_phy_probe(struct phy_device *phydev)
 {
+	struct mtk_i2p5ge_priv *priv;
 	int ret;
 
 	ret = mt798x_i2p5ge_phy_probe(phydev);
 	if (ret)
 		return ret;
 
-	return mt7987_i2p5ge_phy_load_fw(phydev);
+	/* Read the firmware now (this runs a script), load it later */
+	priv = phydev->priv;
+	ret = mt7987_i2p5ge_get_fw(&priv->fw, &priv->fw_size,
+				   &priv->dspfw, &priv->dspfw_size);
+	if (ret < 0) {
+		dev_err(phydev->dev, "Failed to get firmware data\n");
+		return -EINVAL;
+	}
+	priv->fw_allocated = ret > 0;
+
+	return phy_defer(phydev, mt7987_i2p5ge_phy_load_fw);
 }
 
 int __weak mt7988_i2p5ge_get_fw(void **fw, size_t *size)
@@ -547,15 +563,9 @@ int __weak mt7988_i2p5ge_get_fw(void **fw, size_t *size)
 static int mt7988_i2p5ge_phy_load_fw(struct phy_device *phydev)
 {
 	struct mtk_i2p5ge_priv *priv = phydev->priv;
-	size_t fw_size;
-	int ret, fwrc;
-	void *fw;
-
-	fwrc = mt7988_i2p5ge_get_fw(&fw, &fw_size);
-	if (fwrc < 0) {
-		dev_err(phydev->dev, "Failed to get firmware data\n");
-		return -EINVAL;
-	}
+	size_t fw_size = priv->fw_size;
+	void *fw = priv->fw;
+	int ret;
 
 	if (fw_size != MT7988_2P5GE_PMB_FW_SIZE) {
 		dev_err(phydev->dev, "Firmware size mismatch (0x%zx != 0x%x)\n",
@@ -579,8 +589,9 @@ static int mt7988_i2p5ge_phy_load_fw(struct phy_device *phydev)
 	mt798x_i2p5ge_print_fw_info(fw, fw_size);
 
 cleanup:
-	if (fwrc > 0)
+	if (priv->fw_allocated)
 		free(fw);
+	priv->fw = NULL;
 
 	return ret;
 }
@@ -595,13 +606,23 @@ static int mt7988_i2p5ge_phy_config(struct phy_device *phydev)
 
 static int mt7988_i2p5ge_phy_probe(struct phy_device *phydev)
 {
+	struct mtk_i2p5ge_priv *priv;
 	int ret;
 
 	ret = mt798x_i2p5ge_phy_probe(phydev);
 	if (ret)
 		return ret;
 
-	return mt7988_i2p5ge_phy_load_fw(phydev);
+	/* Read the firmware now (this runs a script), load it later */
+	priv = phydev->priv;
+	ret = mt7988_i2p5ge_get_fw(&priv->fw, &priv->fw_size);
+	if (ret < 0) {
+		dev_err(phydev->dev, "Failed to get firmware data\n");
+		return -EINVAL;
+	}
+	priv->fw_allocated = ret > 0;
+
+	return phy_defer(phydev, mt7988_i2p5ge_phy_load_fw);
 }
 
 static int mt798x_i2p5ge_phy_startup(struct phy_device *phydev)
