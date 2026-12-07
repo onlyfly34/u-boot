@@ -1324,6 +1324,17 @@ config UTHREAD_STACK_SIZE
 	  When the stack_sz argument to uthread_create() is zero then this
 	  value is used.
 
+config BGJOB
+	bool "Background jobs"
+	help
+	  Lets a driver run a slow initialisation step, such as a firmware
+	  upload, as a background job while the main thread continues to the
+	  command line or boot menu. Jobs can be waited for or cancelled, and
+	  all of them are stopped or completed before an OS is started.
+
+	  Jobs only run in the background with UTHREAD enabled. Without it
+	  they are run to completion when they are started.
+
 endmenu
 
 source "lib/fwu_updates/Kconfig"

@@ -38,6 +38,9 @@ obj-$(CONFIG_UT_LIB_CRYPT) += test_crypt.o
 obj-$(CONFIG_UT_TIME) += time.o
 obj-$(CONFIG_$(PHASE_)UT_UNICODE) += unicode.o
 obj-$(CONFIG_UTHREAD) += uthread.o
+ifdef CONFIG_UTHREAD
+obj-$(CONFIG_BGJOB) += bgjob.o
+endif
 obj-$(CONFIG_LIB_UUID) += uuid.o
 else
 obj-$(CONFIG_SANDBOX) += kconfig_spl.o

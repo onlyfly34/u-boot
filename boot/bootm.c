@@ -5,6 +5,7 @@
  */
 
 #ifndef USE_HOSTCC
+#include <bgjob.h>
 #include <bootm.h>
 #include <bootstage.h>
 #include <cli.h>
@@ -1080,6 +1081,8 @@ int bootm_run_states(struct bootm_info *bmi, int states)
 			ret = CMD_RET_FAILURE;
 			goto err;
 		}
+		/* Stop or complete background jobs before the OS takes over */
+		bgjob_quiesce();
 		ret = boot_fn(BOOTM_STATE_OS_PREP, bmi);
 	}
 
