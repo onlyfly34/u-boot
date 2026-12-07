@@ -15,6 +15,7 @@
 #include <regmap.h>
 #include <reset.h>
 #include <syscon.h>
+#include <uthread.h>
 #include <wait_bit.h>
 #include <asm/cache.h>
 #include <asm/gpio.h>
@@ -181,6 +182,8 @@ static void mtk_infra_rmw(struct mtk_eth_priv *priv, u32 reg, u32 clr,
 	regmap_write(priv->infra_regmap, reg, val);
 }
 
+static struct uthread_mutex mtk_mdio_lock __maybe_unused = UTHREAD_MUTEX_INITIALIZER;
+
 /* Direct MDIO clause 22/45 access via SoC */
 static int mtk_mii_rw(struct mtk_eth_priv *priv, u8 phy, u8 reg, u16 data,
 		      u32 cmd, u32 st)
@@ -196,21 +199,26 @@ static int mtk_mii_rw(struct mtk_eth_priv *priv, u8 phy, u8 reg, u16 data,
 	if (cmd == MDIO_CMD_WRITE || cmd == MDIO_CMD_ADDR)
 		val |= data & MDIO_RW_DATA_M;
 
+	/*
+	 * wait_for_bit can switch to another thread, which must not start a
+	 * transaction of its own before this one is complete.
+	 */
+	uthread_mutex_lock(&mtk_mdio_lock);
+
 	mtk_gmac_write(priv, GMAC_PIAC_REG, val | PHY_ACS_ST);
 
 	ret = wait_for_bit_le32(priv->gmac_base + GMAC_PIAC_REG,
 				PHY_ACS_ST, 0, 5000, 0);
 	if (ret) {
 		pr_warn("MDIO access timeout\n");
-		return ret;
-	}
-
-	if (cmd == MDIO_CMD_READ || cmd == MDIO_CMD_READ_C45) {
+	} else if (cmd == MDIO_CMD_READ || cmd == MDIO_CMD_READ_C45) {
 		val = mtk_gmac_read(priv, GMAC_PIAC_REG);
-		return val & MDIO_RW_DATA_M;
+		ret = val & MDIO_RW_DATA_M;
 	}
 
-	return 0;
+	uthread_mutex_unlock(&mtk_mdio_lock);
+
+	return ret;
 }
 
 /* Direct MDIO clause 22 read via SoC */
